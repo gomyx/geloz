@@ -1,98 +1,91 @@
 # geloz
 
-geloz handles caa diff for DNS records with no configuration and no third-party packages.
+I wrote geloz after the third time interp vars in INI and config files broke a release; it is one Python file.
 
-geloz - caa diff for DNS records, in TypeScript
+geloz - interp vars for INI and config files, in Python
 
+## More docs
 
-## Documentation
-
-- [Usage guide](./USAGE.md): commands, flags and exit codes
-- [Design notes](./DESIGN.md): scope and the decisions behind the output format
-- [FAQ](./FAQ.md): common questions about caa diff
-- [Changelog](./CHANGELOG.md): what changed in each release
-- [Examples](./EXAMPLES.md): sample inputs and the reports they produce
-- [Releases](https://github.com/gomyx/geloz/releases) and [wiki](https://github.com/gomyx/geloz/wiki)
-
-## Motivation
-
-The short version: trailing dots make a name absolute; without one it may be completed with a search domain. Also, SPF allows at most 10 DNS lookups during evaluation.
-
-## Getting it
-
-```sh
-npm install github:gomyx/geloz
-```
-
-Single file, standard library only. Works on Node 20 or newer.
+- [Usage](./USAGE.md)
+- [Design](./DESIGN.md)
 
 ## Running it
 
 ```sh
-npx geloz sample.dns
+python -m geloz sample.ini
 ```
 
 From code:
 
-```ts
-import { run } from "./index";
+```python
+from main import run
 
-process.exitCode = run(["--fail-fast", "sample.dns"]);
+code = run(["--write", "sample.ini"])
+raise SystemExit(code)
 ```
 
 Exit codes: 0 clean, 1 findings, 2 unreadable input.
+
+## Motivation
+
+Background. Section names may or may not be case-sensitive. On top of that, there is no INI standard; every parser picks its own comment and escape rules.
+
+## Getting it
+
+```sh
+pip install git+https://github.com/gomyx/geloz
+```
+
+Single file, standard library only. Works on Python 3.10 or newer.
+
+## What it catches
+
+- Keys outside any section are accepted by some parsers and rejected by others.
+- Repeated keys either override, append or raise, depending on the library.
+- Inline comments after a value are part of the value for some parsers.
+- Line continuation with leading whitespace is a Python configparser feature.
 
 ## Flags
 
 | Option | Effect |
 |---|---|
-| `--fail-fast` | stop at the first finding |
-| `--limit N` | inspect at most N records |
-| `--silent` | suppress output; rely on the exit code |
+| `--limit N` | inspect at most N settings |
 | `--write` | save a repaired copy as <input>.fixed |
+| `--fail-fast` | stop at the first finding |
+| `-` | read from stdin |
+| `--format ndjson` | one JSON object per finding |
 
-## What it catches
+## Known gaps
 
-- TTLs are cached by resolvers, so lowering one takes effect only after the old TTL.
-- A CNAME cannot coexist with other records at the same name.
-- TXT records longer than 255 bytes are split into several strings.
-- Wildcard records do not match names that exist with other types.
+Only the common dialects are covered; exotic ones are reported as unknown.
 
 ## Questions
 
-**Is the ordering deterministic?**
-Findings are ordered by position, then by rule name.
-
-**Does it work in pipelines?**
-That is the main use. Check the exit code, or parse the ndjson.
-
 **How big can inputs be?**
-Inputs are processed record by record, so size is bounded by disk, not memory.
+Inputs are processed setting by setting, so size is bounded by disk, not memory.
+
+**Will it modify my INI and config files?**
+No. `--write` creates a separate file and leaves the original alone.
 
 **Why one file?**
 So it can be vendored into a repo and reviewed in a few minutes.
 
 
-## Known gaps
-
-Speed is secondary to correct, repeatable results.
-
 ## Helping out
 
-Bug reports with a tiny reproducing record get fixed first.
+If it mis-reports something, attach the input; that is all I need.
 
-## Notes on DNS records
+## Notes on INI and config files
 
-Trailing dots make a name absolute; without one it may be completed with a search domain. SPF allows at most 10 DNS lookups during evaluation. TTLs are cached by resolvers, so lowering one takes effect only after the old TTL. A CNAME cannot coexist with other records at the same name. TXT records longer than 255 bytes are split into several strings. Wildcard records do not match names that exist with other types.
+Section names may or may not be case-sensitive. There is no INI standard; every parser picks its own comment and escape rules. Keys outside any section are accepted by some parsers and rejected by others. Repeated keys either override, append or raise, depending on the library. Inline comments after a value are part of the value for some parsers. Line continuation with leading whitespace is a Python configparser feature.
 
 ## Sample output
 
 ```
-geloz [pass] record #1: trailing dots make a name absolute; without one it may be co
-geloz [note] record #2: SPF allows at most 10 DNS lookups during evaluation
-geloz [pass] record #3: TTLs are cached by resolvers, so lowering one takes effect o
-geloz [pass] record #4: a CNAME cannot coexist with other records at the same name
-geloz [pass] record #5: TXT records longer than 255 bytes are split into several str
+geloz [note] setting #1: section names may or may not be case-sensitive
+geloz [repair] setting #2: there is no INI standard; every parser picks its own comment
+geloz [note] setting #3: keys outside any section are accepted by some parsers and re
+geloz [pass] setting #4: repeated keys either override, append or raise, depending on
 ```
 
 ## Tests
@@ -101,8 +94,8 @@ Each rule has a fixture under tests/ and an expected report; the runner diffs th
 
 ## Choices made
 
-Output is ordered and reproducible. Strict by default, with flags to loosen. Findings go to stdout, diagnostics to stderr.
+Ambiguity is reported, never guessed. Output is ordered and reproducible. Findings go to stdout, diagnostics to stderr.
 
 ## History
 
-- v0.1.0: initial tagged release.
+- main: work in progress.
